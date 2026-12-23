@@ -73,6 +73,7 @@ func Models() []any {
 		&model.ReferralBinding{},
 		&model.ReferralCommission{},
 		&model.BillingOrder{},
+		&model.MediaParseLog{},
 		&model.TopupProduct{},
 		&model.PaymentProviderConfig{},
 		&model.PaymentOrder{},
@@ -182,6 +183,15 @@ func Models() []any {
 		&model.DramaSegment{},
 		&model.DramaJob{},
 		&model.EcommerceRound{},
+		&model.BridgeDevice{},
+		&model.BridgePairingSession{},
+		&model.BridgeCapabilitySnapshot{},
+		&model.BridgeJob{},
+		&model.BridgeJobAttempt{},
+		&model.BridgeControlOutbox{},
+		&model.BridgeJobEvent{},
+		&model.BridgeArtifact{},
+		&model.BridgeSessionGrant{},
 	}...)
 }
 
