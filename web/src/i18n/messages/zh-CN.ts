@@ -210,7 +210,7 @@ export const zhCN = {
             emailRequiredPlaceholder: "邮箱（必填），用于登录与找回密码",
         },
         register: {
-            firstUser: "首个账号自动成为管理员，邮箱验证码暂不要求。",
+            firstUser: "首个账号将自动成为管理员，无需邮箱验证码。",
             closed: "当前已关闭普通注册，请联系管理员创建账号。",
             noMethod: "当前没有可用的注册验证方式，请联系管理员检查短信及邮件配置。",
             username: "用户名",
@@ -316,7 +316,7 @@ export const zhCN = {
             title: "偏好设置",
             description: "调整界面外观、语言和生成完成提醒，以及新建生成任务时使用的初始值。",
             interface: "外观与语言",
-            interfaceDescription: "只影响本设备上的显示。",
+            interfaceDescription: "助手形象随账号同步，主题和语言保存在此设备。",
             theme: "主题",
             themeLight: "浅色",
             themeDark: "深色",
