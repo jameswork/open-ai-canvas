@@ -1,0 +1,742 @@
+{
+  "apiVersion": "yingce.plugin/v2",
+  "id": "toapis-video",
+  "name": "ToAPIs Videos (Seedance 2.6)",
+  "version": "1.0.1",
+  "author": "影策社区",
+  "description": "ToAPIs 异步视频生成协议插件（Seedance 2.6，seedance-2-6），宿主统一鉴权、轮询与资源持久化。",
+  "permissions": [
+    "generation.run",
+    "media.read"
+  ],
+  "configuration": {
+    "fields": [
+      {
+        "name": "apiKey",
+        "type": "secret",
+        "label": "API Key",
+        "required": true
+      }
+    ]
+  },
+  "contributes": {
+    "providers": [
+      {
+        "id": "toapis-video",
+        "label": "ToAPIs Videos (Seedance 2.6)",
+        "capabilities": [
+          "video"
+        ],
+        "scopes": [
+          "admin.system-channel",
+          "user.custom-channel",
+          "canvas",
+          "creation",
+          "agent"
+        ],
+        "baseUrl": "https://toapis.cn",
+        "requiresPublicMediaUrls": true,
+        "auth": {
+          "type": "bearer",
+          "field": "apiKey"
+        },
+        "parameters": [
+          {
+            "name": "model",
+            "type": "string",
+            "required": true,
+            "mapping": "model",
+            "description": "ToAPIs 公共模型名，Seedance 2.6 使用 seedance-2-6。"
+          },
+          {
+            "name": "prompt",
+            "type": "string",
+            "required": false,
+            "mapping": "prompt",
+            "description": "场景、镜头运动、主体动作、风格和声音氛围；引用素材使用“图片1”“视频1”“音频1”等标签。"
+          },
+          {
+            "name": "duration",
+            "type": "integer",
+            "required": false,
+            "mapping": "duration",
+            "description": "输出秒数 4–30，-1 表示自动时长；未传走上游默认 5 秒。"
+          },
+          {
+            "name": "aspectRatio",
+            "type": "string",
+            "required": false,
+            "mapping": "aspect_ratio",
+            "description": "21:9、16:9、4:3、1:1、3:4、9:16、adaptive；编辑、延长和首尾帧任务必须为 adaptive。"
+          },
+          {
+            "name": "resolution",
+            "type": "string",
+            "required": false,
+            "mapping": "resolution",
+            "description": "720p（默认）、1080p、4k；不支持 480p。"
+          },
+          {
+            "name": "images",
+            "type": "media[]",
+            "required": false,
+            "mapping": "image_with_roles[].url / role",
+            "description": "角色图片公网 URL，role 为 first_frame、last_frame 或 reference_image，最多 30 张。"
+          },
+          {
+            "name": "videos",
+            "type": "media[]",
+            "required": false,
+            "mapping": "video_with_roles[].url / role",
+            "description": "参考视频公网 URL，role 固定为 reference_video，最多 10 段。"
+          },
+          {
+            "name": "audios",
+            "type": "media[]",
+            "required": false,
+            "mapping": "audio_with_roles[].url / role",
+            "description": "参考音频公网 URL，role 固定为 reference_audio，最多 10 段。"
+          },
+          {
+            "name": "providerOptions",
+            "type": "object",
+            "required": false,
+            "mapping": "providerOptions.toapis-video",
+            "description": "命名空间扩展键：video_operation、omni_reference_task_type、client_business_id、generate_audio、return_last_frame、seed、watermark、callback_url、trace_id。"
+          }
+        ],
+        "validations": [
+          {
+            "assert": {
+              "$lte": [
+                {
+                  "$len": {
+                    "$ref": "request.images"
+                  }
+                },
+                30
+              ]
+            },
+            "message": "ToAPIs Seedance 2.6 最多支持 30 张图片"
+          },
+          {
+            "assert": {
+              "$lte": [
+                {
+                  "$len": {
+                    "$ref": "request.videos"
+                  }
+                },
+                10
+              ]
+            },
+            "message": "ToAPIs Seedance 2.6 最多支持 10 段参考视频"
+          },
+          {
+            "assert": {
+              "$lte": [
+                {
+                  "$len": {
+                    "$ref": "request.audios"
+                  }
+                },
+                10
+              ]
+            },
+            "message": "ToAPIs Seedance 2.6 最多支持 10 段参考音频"
+          },
+          {
+            "assert": {
+              "$lte": [
+                {
+                  "$add": [
+                    {
+                      "$len": {
+                        "$ref": "request.images"
+                      }
+                    },
+                    {
+                      "$len": {
+                        "$ref": "request.videos"
+                      }
+                    },
+                    {
+                      "$len": {
+                        "$ref": "request.audios"
+                      }
+                    }
+                  ]
+                },
+                50
+              ]
+            },
+            "message": "ToAPIs Seedance 2.6 单次请求总计最多 50 个参考素材"
+          },
+          {
+            "assert": {
+              "$or": [
+                {
+                  "$eq": [
+                    {
+                      "$countMatches": [
+                        {
+                          "$ref": "request.model"
+                        },
+                        "(?i)seedance-2-6-flash"
+                      ]
+                    },
+                    0
+                  ]
+                },
+                {
+                  "$and": [
+                    {
+                      "$lte": [
+                        {
+                          "$len": {
+                            "$ref": "request.images"
+                          }
+                        },
+                        10
+                      ]
+                    },
+                    {
+                      "$lte": [
+                        {
+                          "$len": {
+                            "$ref": "request.videos"
+                          }
+                        },
+                        5
+                      ]
+                    },
+                    {
+                      "$lte": [
+                        {
+                          "$len": {
+                            "$ref": "request.audios"
+                          }
+                        },
+                        5
+                      ]
+                    },
+                    {
+                      "$lte": [
+                        {
+                          "$add": [
+                            {
+                              "$len": {
+                                "$ref": "request.images"
+                              }
+                            },
+                            {
+                              "$len": {
+                                "$ref": "request.videos"
+                              }
+                            },
+                            {
+                              "$len": {
+                                "$ref": "request.audios"
+                              }
+                            }
+                          ]
+                        },
+                        20
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            "message": "ToAPIs Seedance 2.6 flash 单次最多 20 个参考素材：图片 10 张、视频 5 段、音频 5 段"
+          },
+          {
+            "assert": {
+              "$in": [
+                {
+                  "$coalesce": [
+                    {
+                      "$ref": "request.resolution"
+                    },
+                    "720p"
+                  ]
+                },
+                [
+                  "720p",
+                  "1080p",
+                  "4k"
+                ]
+              ]
+            },
+            "message": "ToAPIs Seedance 2.6 仅支持 720p、1080p、4k 分辨率，不支持 480p"
+          },
+          {
+            "assert": {
+              "$or": [
+                {
+                  "$eq": [
+                    {
+                      "$countMatches": [
+                        {
+                          "$ref": "request.model"
+                        },
+                        "(?i)seedance-2-6-flash"
+                      ]
+                    },
+                    0
+                  ]
+                },
+                {
+                  "$in": [
+                    {
+                      "$coalesce": [
+                        {
+                          "$ref": "request.resolution"
+                        },
+                        "720p"
+                      ]
+                    },
+                    [
+                      "720p",
+                      "1080p"
+                    ]
+                  ]
+                }
+              ]
+            },
+            "message": "ToAPIs Seedance 2.6 flash 仅支持 720p、1080p 分辨率，不支持 4k 和 480p"
+          },
+          {
+            "assert": {
+              "$in": [
+                {
+                  "$coalesce": [
+                    {
+                      "$ref": "request.aspectRatio"
+                    },
+                    "16:9"
+                  ]
+                },
+                [
+                  "21:9",
+                  "16:9",
+                  "4:3",
+                  "1:1",
+                  "3:4",
+                  "9:16",
+                  "adaptive"
+                ]
+              ]
+            },
+            "message": "ToAPIs Seedance 2.6 画幅仅支持 21:9、16:9、4:3、1:1、3:4、9:16、adaptive"
+          },
+          {
+            "assert": {
+              "$or": [
+                {
+                  "$eq": [
+                    {
+                      "$ref": "request.duration"
+                    },
+                    0
+                  ]
+                },
+                {
+                  "$eq": [
+                    {
+                      "$ref": "request.duration"
+                    },
+                    -1
+                  ]
+                },
+                {
+                  "$and": [
+                    {
+                      "$gte": [
+                        {
+                          "$ref": "request.duration"
+                        },
+                        4
+                      ]
+                    },
+                    {
+                      "$lte": [
+                        {
+                          "$ref": "request.duration"
+                        },
+                        30
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            "message": "ToAPIs Seedance 2.6 时长需为 4–30 秒或 -1（自动时长）"
+          },
+          {
+            "assert": {
+              "$not": {
+                "$and": [
+                  {
+                    "$gt": [
+                      {
+                        "$len": {
+                          "$filter": {
+                            "from": {
+                              "$ref": "request.images"
+                            },
+                            "as": "media",
+                            "where": {
+                              "$in": [
+                                {
+                                  "$ref": "media.role"
+                                },
+                                [
+                                  "first_frame",
+                                  "last_frame"
+                                ]
+                              ]
+                            }
+                          }
+                        }
+                      },
+                      0
+                    ]
+                  },
+                  {
+                    "$gt": [
+                      {
+                        "$len": {
+                          "$filter": {
+                            "from": {
+                              "$ref": "request.images"
+                            },
+                            "as": "media",
+                            "where": {
+                              "$eq": [
+                                {
+                                  "$ref": "media.role"
+                                },
+                                "reference_image"
+                              ]
+                            }
+                          }
+                        }
+                      },
+                      0
+                    ]
+                  }
+                ]
+              }
+            },
+            "message": "ToAPIs Seedance 2.6 首尾帧模式与参考图模式不能混用"
+          },
+          {
+            "assert": {
+              "$not": {
+                "$and": [
+                  {
+                    "$in": [
+                      {
+                        "$coalesce": [
+                          {
+                            "$ref": "request.providerOptions.toapis-video.video_operation"
+                          },
+                          "generate"
+                        ]
+                      },
+                      [
+                        "edit",
+                        "extend"
+                      ]
+                    ]
+                  },
+                  {
+                    "$ne": [
+                      {
+                        "$ref": "request.aspectRatio"
+                      },
+                      "adaptive"
+                    ]
+                  }
+                ]
+              }
+            },
+            "message": "ToAPIs Seedance 2.6 视频编辑和延长任务必须设置 aspect_ratio=adaptive"
+          }
+        ],
+        "create": {
+          "method": "POST",
+          "path": "/v1/videos/generations",
+          "contentType": "application/json",
+          "body": {
+            "model": {
+              "$ref": "request.model"
+            },
+            "prompt": {
+              "$omitEmpty": {
+                "$ref": "request.prompt"
+              }
+            },
+            "duration": {
+              "$omitEmpty": {
+                "$if": {
+                  "condition": {
+                    "$ne": [
+                      {
+                        "$ref": "request.duration"
+                      },
+                      0
+                    ]
+                  },
+                  "then": {
+                    "$ref": "request.duration"
+                  },
+                  "else": null
+                }
+              }
+            },
+            "aspect_ratio": {
+              "$omitEmpty": {
+                "$ref": "request.aspectRatio"
+              }
+            },
+            "resolution": {
+              "$omitEmpty": {
+                "$ref": "request.resolution"
+              }
+            },
+            "image_with_roles": {
+              "$omitEmpty": {
+                "$map": {
+                  "from": {
+                    "$sortByOrder": {
+                      "$ref": "request.images"
+                    }
+                  },
+                  "as": "media",
+                  "in": {
+                    "url": {
+                      "$ref": "media.value"
+                    },
+                    "role": {
+                      "$coalesce": [
+                        {
+                          "$ref": "media.role"
+                        },
+                        "reference_image"
+                      ]
+                    },
+                    "real_avatar_group_id": {
+                      "$omitEmpty": {
+                        "$ref": "media.metadata.real_avatar_group_id"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "video_with_roles": {
+              "$omitEmpty": {
+                "$map": {
+                  "from": {
+                    "$sortByOrder": {
+                      "$ref": "request.videos"
+                    }
+                  },
+                  "as": "media",
+                  "in": {
+                    "url": {
+                      "$ref": "media.value"
+                    },
+                    "role": {
+                      "$coalesce": [
+                        {
+                          "$ref": "media.role"
+                        },
+                        "reference_video"
+                      ]
+                    },
+                    "real_avatar_group_id": {
+                      "$omitEmpty": {
+                        "$ref": "media.metadata.real_avatar_group_id"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "audio_with_roles": {
+              "$omitEmpty": {
+                "$map": {
+                  "from": {
+                    "$sortByOrder": {
+                      "$ref": "request.audios"
+                    }
+                  },
+                  "as": "media",
+                  "in": {
+                    "url": {
+                      "$ref": "media.value"
+                    },
+                    "role": {
+                      "$coalesce": [
+                        {
+                          "$ref": "media.role"
+                        },
+                        "reference_audio"
+                      ]
+                    },
+                    "real_avatar_group_id": {
+                      "$omitEmpty": {
+                        "$ref": "media.metadata.real_avatar_group_id"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "video_operation": {
+              "$omitEmpty": {
+                "$ref": "request.providerOptions.toapis-video.video_operation"
+              }
+            },
+            "omni_reference_task_type": {
+              "$omitEmpty": {
+                "$ref": "request.providerOptions.toapis-video.omni_reference_task_type"
+              }
+            },
+            "client_business_id": {
+              "$omitEmpty": {
+                "$ref": "request.providerOptions.toapis-video.client_business_id"
+              }
+            },
+            "generate_audio": {
+              "$omitEmpty": {
+                "$ref": "request.providerOptions.toapis-video.generate_audio"
+              }
+            },
+            "return_last_frame": {
+              "$omitEmpty": {
+                "$ref": "request.providerOptions.toapis-video.return_last_frame"
+              }
+            },
+            "seed": {
+              "$omitEmpty": {
+                "$ref": "request.providerOptions.toapis-video.seed"
+              }
+            },
+            "watermark": {
+              "$omitEmpty": {
+                "$ref": "request.providerOptions.toapis-video.watermark"
+              }
+            },
+            "callback_url": {
+              "$omitEmpty": {
+                "$ref": "request.providerOptions.toapis-video.callback_url"
+              }
+            },
+            "trace_id": {
+              "$omitEmpty": {
+                "$ref": "request.providerOptions.toapis-video.trace_id"
+              }
+            }
+          }
+        },
+        "poll": {
+          "method": "GET",
+          "path": "/v1/videos/generations/{{taskId}}"
+        },
+        "response": {
+          "taskId": {
+            "$coalesce": [
+              {
+                "$ref": "response.id"
+              },
+              {
+                "$ref": "response.task_id"
+              },
+              {
+                "$ref": "taskId"
+              }
+            ]
+          },
+          "status": {
+            "$coalesce": [
+              {
+                "$ref": "response.status"
+              },
+              "pending"
+            ]
+          },
+          "message": {
+            "$coalesce": [
+              {
+                "$ref": "response.error.message"
+              },
+              {
+                "$ref": "response.error.code"
+              },
+              {
+                "$ref": "response.message"
+              }
+            ]
+          },
+          "videos": {
+            "$coalesce": [
+              {
+                "$map": {
+                  "from": {
+                    "$ref": "response.result.data"
+                  },
+                  "as": "item",
+                  "in": {
+                    "$ref": "item.url"
+                  }
+                }
+              },
+              {
+                "$ref": "response.result.data.0.url"
+              },
+              {
+                "$ref": "response.video_url"
+              },
+              {
+                "$ref": "response.url"
+              }
+            ]
+          },
+          "images": {
+            "$coalesce": [
+              {
+                "$ref": "response.result.last_frame_url"
+              },
+              {
+                "$ref": "response.last_frame_url"
+              },
+              {
+                "$ref": "response.result.fallback_last_frame_url"
+              },
+              {
+                "$ref": "response.fallback_last_frame_url"
+              }
+            ]
+          },
+          "usage": {
+            "$ref": "response.usage"
+          },
+          "errorPaths": [
+            "error.code",
+            "error.message"
+          ],
+          "messagePaths": [
+            "error.message",
+            "error.code"
+          ],
+          "resultEphemeral": true
+        }
+      }
+    ]
+  },
+  "documentation": "# ToAPIs Videos (Seedance 2.6)\n\n该目录是独立官方协议插件源码。后端从生成的 `toapis-video.yingce-plugin` 包加载，不依赖系统内置 `host:` 适配器。\n\n适配 [ToAPIs](https://docs.toapis.cn) 的视频生成异步任务接口（`POST /v1/videos/generations` + `GET /v1/videos/generations/{task_id}`），覆盖 Seedance 2.6（`seedance-2-6`）文生视频、首尾帧图生视频、视频编辑、视频延长与多模态参考生视频。鉴权、私网校验、轮询、结果下载与计费由宿主统一负责。\n\n国内站默认 `https://toapis.cn`；国际站需在渠道中把 Base URL 改为 `https://toapis.com`。\n\n完整接口见 [docs/interface.md](docs/interface.md)。\n\n---\n\n# ToAPIs Videos (Seedance 2.6) 接口字段\n\n## 协议身份\n\n- 插件 ID：`toapis-video`。\n- Provider ID：`toapis-video`。\n- 能力：`video`。\n- 默认 Base URL：`https://toapis.cn`（国内用户；国际站改为 `https://toapis.com`）。\n- 鉴权驱动：`bearer`，`Authorization: Bearer <token>`。\n- 创建：`POST /v1/videos/generations`。\n- 查询：`GET /v1/videos/generations/{{taskId}}`（ToAPIs 任务查询接口已确认；文本任务直接返回结果，图像和视频任务返回任务 ID 后按此端点查询）。\n- 生命周期：异步任务，提交返回 `generation.task`，宿主按 task id 轮询至 `completed` / `failed`。\n- 参考素材：需公网可访问 HTTP(S) URL，`requiresPublicMediaUrls=true`，宿主在请求前把用户素材转换为短期签名公网 URL；不接受 Base64、`asset://` 或本地路径。\n\n## 配置字段\n\n| 字段 | 类型 | 必填 | 含义 |\n| --- | --- | --- | --- |\n| `apiKey` | secret | 是 | ToAPIs API Key，以 `Authorization: Bearer` 发送。 |\n\n## 统一字段映射\n\n| 统一字段 | 类型 | 必填 | 上游映射 | 说明 |\n| --- | --- | --- | --- | --- |\n| `model` | string | 是 | `model` | ToAPIs 公共模型名：Seedance 2.6 用 `seedance-2-6`，轻量版用 `seedance-2-6-flash`；两者共用本插件。 |\n| `prompt` | string | 否 | `prompt` | 场景、镜头运动、主体动作、风格和声音氛围；引用素材使用“图片1”“视频1”“音频1”等标签。 |\n| `duration` | integer | 否 | `duration` | 输出秒数 `4`–`30`；`-1` 表示模型自动选择。未传走上游默认 5 秒。 |\n| `aspectRatio` | string | 否 | `aspect_ratio` | `21:9`、`16:9`、`4:3`、`1:1`、`3:4`、`9:16`、`adaptive`。编辑、延长和首尾帧任务必须 `adaptive`。 |\n| `resolution` | string | 否 | `resolution` | 标准版 `720p`（默认）、`1080p`、`4k`；flash 版仅 `720p`、`1080p`。均不支持 `480p`，帧率固定 `24 fps`。 |\n| `images` | media[] | 否 | `image_with_roles[].url / role` | 角色图片公网 URL，`role` 为 `first_frame`、`last_frame` 或 `reference_image`；标准版最多 30 张，flash 版最多 10 张。 |\n| `videos` | media[] | 否 | `video_with_roles[].url / role` | 参考视频公网 URL，`role` 固定 `reference_video`；标准版最多 10 段，flash 版最多 5 段。 |\n| `audios` | media[] | 否 | `audio_with_roles[].url / role` | 参考音频公网 URL，`role` 固定 `reference_audio`；标准版最多 10 段，flash 版最多 5 段。 |\n| `providerOptions` | object | 否 | `providerOptions.toapis-video.*` | 厂商扩展字段，见下方「Provider 扩展键」。 |\n\n## 上游请求模板逐字段清单\n\n下表由插件请求模板生成，覆盖 body、query、headers 和 multipart 文件声明中的每个字段。\n\n| 上游位置 | 值或转换表达式 |\n| --- | --- |\n| `create.method` | `\"POST\"` |\n| `create.path` | `\"/v1/videos/generations\"` |\n| `create.contentType` | `\"application/json\"` |\n| `create.body.model` | `{\"$ref\":\"request.model\"}` |\n| `create.body.prompt` | `{\"$omitEmpty\":{\"$ref\":\"request.prompt\"}}` |\n| `create.body.duration` | `{\"$omitEmpty\":{\"$if\":{\"condition\":{\"$ne\":[{\"$ref\":\"request.duration\"},0]},\"then\":{\"$ref\":\"request.duration\"},\"else\":null}}}` |\n| `create.body.aspect_ratio` | `{\"$omitEmpty\":{\"$ref\":\"request.aspectRatio\"}}` |\n| `create.body.resolution` | `{\"$omitEmpty\":{\"$ref\":\"request.resolution\"}}` |\n| `create.body.image_with_roles` | `{\"$omitEmpty\":{\"$map\":{\"from\":{\"$sortByOrder\":{\"$ref\":\"request.images\"}},\"as\":\"media\",\"in\":{\"url\":{\"$ref\":\"media.value\"},\"role\":{\"$coalesce\":[{\"$ref\":\"media.role\"},\"reference_image\"]},\"real_avatar_group_id\":{\"$omitEmpty\":{\"$ref\":\"media.metadata.real_avatar_group_id\"}}}}}}` |\n| `create.body.video_with_roles` | `{\"$omitEmpty\":{\"$map\":{\"from\":{\"$sortByOrder\":{\"$ref\":\"request.videos\"}},\"as\":\"media\",\"in\":{\"url\":{\"$ref\":\"media.value\"},\"role\":{\"$coalesce\":[{\"$ref\":\"media.role\"},\"reference_video\"]},\"real_avatar_group_id\":{\"$omitEmpty\":{\"$ref\":\"media.metadata.real_avatar_group_id\"}}}}}}` |\n| `create.body.audio_with_roles` | `{\"$omitEmpty\":{\"$map\":{\"from\":{\"$sortByOrder\":{\"$ref\":\"request.audios\"}},\"as\":\"media\",\"in\":{\"url\":{\"$ref\":\"media.value\"},\"role\":{\"$coalesce\":[{\"$ref\":\"media.role\"},\"reference_audio\"]},\"real_avatar_group_id\":{\"$omitEmpty\":{\"$ref\":\"media.metadata.real_avatar_group_id\"}}}}}}` |\n| `create.body.video_operation` | `{\"$omitEmpty\":{\"$ref\":\"request.providerOptions.toapis-video.video_operation\"}}` |\n| `create.body.omni_reference_task_type` | `{\"$omitEmpty\":{\"$ref\":\"request.providerOptions.toapis-video.omni_reference_task_type\"}}` |\n| `create.body.client_business_id` | `{\"$omitEmpty\":{\"$ref\":\"request.providerOptions.toapis-video.client_business_id\"}}` |\n| `create.body.generate_audio` | `{\"$omitEmpty\":{\"$ref\":\"request.providerOptions.toapis-video.generate_audio\"}}` |\n| `create.body.return_last_frame` | `{\"$omitEmpty\":{\"$ref\":\"request.providerOptions.toapis-video.return_last_frame\"}}` |\n| `create.body.seed` | `{\"$omitEmpty\":{\"$ref\":\"request.providerOptions.toapis-video.seed\"}}` |\n| `create.body.watermark` | `{\"$omitEmpty\":{\"$ref\":\"request.providerOptions.toapis-video.watermark\"}}` |\n| `create.body.callback_url` | `{\"$omitEmpty\":{\"$ref\":\"request.providerOptions.toapis-video.callback_url\"}}` |\n| `create.body.trace_id` | `{\"$omitEmpty\":{\"$ref\":\"request.providerOptions.toapis-video.trace_id\"}}` |\n| `poll.method` | `\"GET\"` |\n| `poll.path` | `\"/v1/videos/generations/{{taskId}}\"` |\n\n## Provider 扩展键\n\n`providerOptions.toapis-video` 命名空间下的扩展键，均仅在显式传值时发送：\n\n| 扩展键 | 类型 | 含义 |\n| --- | --- | --- |\n| `video_operation` | string | `generate`、`edit`、`extend`；编辑和延长至少需要一个 `video_with_roles`。 |\n| `omni_reference_task_type` | string | `auto`、`reference`、`edit`、`extend`；传入参考视频且不希望被判定为编辑时显式设 `reference`。 |\n| `client_business_id` | string | 客户侧业务任务 ID，可用于 `GET /v1/videos/generations/{client_business_id}` 查询。 |\n| `generate_audio` | boolean | 是否生成同步音频，上游默认 `true`。 |\n| `return_last_frame` | boolean | 是否在结果中返回尾帧，默认 `false`。 |\n| `seed` | integer | 随机种子，范围 `-1` ~ `2^32-1`。 |\n| `watermark` | boolean | 是否添加水印，默认 `false`。 |\n| `callback_url` | string | 任务完成 Webhook 地址。 |\n| `trace_id` | string | 调用方链路追踪 ID。 |\n\n动态模型或工作流允许使用文档声明的完整 `parameters/input/extra_body` 对象；该对象是协议本身的开放 schema，不会被宿主裁剪。\n\n## 响应映射逐字段清单\n\n下表由插件响应模板生成。\n\n| 映射位置 | 上游路径或转换表达式 |\n| --- | --- |\n| `response.taskId` | `{\"$coalesce\":[{\"$ref\":\"response.id\"},{\"$ref\":\"response.task_id\"},{\"$ref\":\"taskId\"}]}` |\n| `response.status` | `{\"$coalesce\":[{\"$ref\":\"response.status\"},\"pending\"]}` |\n| `response.message` | `{\"$coalesce\":[{\"$ref\":\"response.error.message\"},{\"$ref\":\"response.error.code\"},{\"$ref\":\"response.message\"}]}` |\n| `response.videos` | `{\"$coalesce\":[{\"$map\":{\"from\":{\"$ref\":\"response.result.data\"},\"as\":\"item\",\"in\":{\"$ref\":\"item.url\"}}},{\"$ref\":\"response.result.data.0.url\"},{\"$ref\":\"response.video_url\"},{\"$ref\":\"response.url\"}]}` |\n| `response.images` | `{\"$coalesce\":[{\"$ref\":\"response.result.last_frame_url\"},{\"$ref\":\"response.last_frame_url\"},{\"$ref\":\"response.result.fallback_last_frame_url\"},{\"$ref\":\"response.fallback_last_frame_url\"}]}` |\n| `response.usage` | `{\"$ref\":\"response.usage\"}` |\n| `response.errorPaths[0]` | `\"error.code\"` |\n| `response.errorPaths[1]` | `\"error.message\"` |\n| `response.messagePaths[0]` | `\"error.message\"` |\n| `response.messagePaths[1]` | `\"error.code\"` |\n| `response.resultEphemeral` | `true` |\n\n## 响应与错误\n\n- 提交返回 `generation.task`，`status` 为 `queued`、`in_progress`、`completed` 或 `failed`，宿主按统一词表归一化并持续轮询。\n- 带图片、视频或音频素材的请求会在生成前自动审核；审核期间任务保持 `queued`，每轮素材准备默认最长 20 分钟。宿主视频轮询上限为 1 小时，能够覆盖该等待窗口。\n- 成功完成后读取 `result.data[].url` 作为视频地址；`return_last_frame=true` 时读取 `last_frame_url` 作为尾帧图片。\n- `resultEphemeral=true`：结果 URL 为短期地址，宿主在任务完成后立即下载并持久化。\n- 失败时从 `error.code` / `error.message` 读取原因（例如 `InvalidParameter.TaskTypeConstraint`），保持失败语义，不把 HTTP 200 包装成成功。\n\n## 参数约束\n\n插件清单内置以下校验，提前拦截非法组合：\n\n- 标准版：图片最多 30 张、参考视频最多 10 段、参考音频最多 10 段，总素材最多 50 个；分辨率 `720p` / `1080p` / `4k`。\n- flash 版（模型名包含 `seedance-2-6-flash`）：图片最多 10 张、参考视频最多 5 段、参考音频最多 5 段，总素材最多 20 个；分辨率仅 `720p` / `1080p`，不支持 `4k`。\n- 画幅仅 `21:9` / `16:9` / `4:3` / `1:1` / `3:4` / `9:16` / `adaptive`。\n- 时长为 `4`–`30` 或 `-1`；未传时省略该字段，由上游默认生成 5 秒并按最大 30 秒预扣费。\n- 首尾帧（`first_frame` / `last_frame`）与参考图（`reference_image`）不能混用。\n- `video_operation` 为 `edit` 或 `extend` 时，`aspectRatio` 必须为 `adaptive`。\n\n## 兼容边界与实测提醒\n\n1. **本包只代表 ToAPIs OpenAI 风格异步视频任务协议**（`POST /v1/videos/generations` + `GET /v1/videos/generations/{task_id}`）。与同品牌的 `toapis-image`（`/v1/images/generations`）能力不同，不能按模型名混用；官方 Volcengine Ark 原生接口或其他网关包装也必须使用独立插件。\n2. **同一插件覆盖 `seedance-2-6` 与 `seedance-2-6-flash`**：两者端点、鉴权、字段和响应结构一致，差异只有素材上限（20 vs 50）和分辨率（无 `4k` vs 支持 `4k`）。清单按模型名中是否包含 `seedance-2-6-flash` 自动收紧校验；如果渠道把模型别名改成不含该字样的名字，flash 的收紧校验不会生效，需在渠道说明里保留 `seedance-2-6-flash` 字样或自行控制参数。\n3. **成功响应层级建议实测核验**：查询端点已由官方文档确认；当前响应映射读取 `result.data[].url` 作为视频地址、`last_frame_url` / `fallback_last_frame_url` 作为尾帧。上线前用真实已完成任务确认这些字段的实际层级，以及 `fallback_url` 是否随响应返回。\n4. **`fallback_url` 不参与自动回退**：文档说明主地址无法访问时再使用可选的 `fallback_url`。当前映射优先读取 `result.data[].url`；宿主下载器不会在主地址失效时自动改读备用字段。\n5. **不使用宿主的参考图编号绑定**：Seedance 2.6 的提示词引用是跨图片 / 视频 / 音频统一编号（“图片1”“视频1”“音频1”），现有 `videoReferences` 布局只处理单一图片数组，因此本插件不声明 `videoReferences`，请在提示词中自行按素材顺序引用。\n6. **统一 `generateAudio` / `watermark` 布尔开关不使用**：声明式表达式中未传布尔值为 `false`，无法与显式 `false` 区分，而 `generate_audio` 上游默认为 `true`。这两个字段以及 `seed` 等扩展项统一通过 `providerOptions.toapis-video` 透传，缺省时省略并沿用上游默认值。\n7. 首尾帧任务与编辑/延长任务必须 `aspect_ratio=adaptive`；编辑任务 `duration=-1` 且输入视频需为 4–30 秒；`image_urls` 兼容字段不使用，统一走 `image_with_roles`。\n\n<!-- YINGCE_MANIFEST_CONTRACT_START -->\n## Manifest 完整接口定义\n\n以下 JSON 与插件包内实际 `manifest.json` 逐字段一致，覆盖插件身份、权限、配置、鉴权、参数、校验、创建、Agent、查询、取消、结果下载、响应和 Agent 响应映射。`documentation` 字段的值就是当前完整文档；为避免文档在自身内部无限递归，JSON 中仅用等义占位文本表示正文。\n\n```json\n{\n  \"apiVersion\": \"yingce.plugin/v2\",\n  \"id\": \"toapis-video\",\n  \"name\": \"ToAPIs Videos (Seedance 2.6)\",\n  \"version\": \"1.0.1\",\n  \"author\": \"影策社区\",\n  \"description\": \"ToAPIs 异步视频生成协议插件（Seedance 2.6，seedance-2-6），宿主统一鉴权、轮询与资源持久化。\",\n  \"permissions\": [\n    \"generation.run\",\n    \"media.read\"\n  ],\n  \"configuration\": {\n    \"fields\": [\n      {\n        \"name\": \"apiKey\",\n        \"type\": \"secret\",\n        \"label\": \"API Key\",\n        \"required\": true\n      }\n    ]\n  },\n  \"contributes\": {\n    \"providers\": [\n      {\n        \"id\": \"toapis-video\",\n        \"label\": \"ToAPIs Videos (Seedance 2.6)\",\n        \"capabilities\": [\n          \"video\"\n        ],\n        \"scopes\": [\n          \"admin.system-channel\",\n          \"user.custom-channel\",\n          \"canvas\",\n          \"creation\",\n          \"agent\"\n        ],\n        \"baseUrl\": \"https://toapis.cn\",\n        \"requiresPublicMediaUrls\": true,\n        \"auth\": {\n          \"type\": \"bearer\",\n          \"field\": \"apiKey\"\n        },\n        \"parameters\": [\n          {\n            \"name\": \"model\",\n            \"type\": \"string\",\n            \"required\": true,\n            \"mapping\": \"model\",\n            \"description\": \"ToAPIs 公共模型名，Seedance 2.6 使用 seedance-2-6。\"\n          },\n          {\n            \"name\": \"prompt\",\n            \"type\": \"string\",\n            \"required\": false,\n            \"mapping\": \"prompt\",\n            \"description\": \"场景、镜头运动、主体动作、风格和声音氛围；引用素材使用“图片1”“视频1”“音频1”等标签。\"\n          },\n          {\n            \"name\": \"duration\",\n            \"type\": \"integer\",\n            \"required\": false,\n            \"mapping\": \"duration\",\n            \"description\": \"输出秒数 4–30，-1 表示自动时长；未传走上游默认 5 秒。\"\n          },\n          {\n            \"name\": \"aspectRatio\",\n            \"type\": \"string\",\n            \"required\": false,\n            \"mapping\": \"aspect_ratio\",\n            \"description\": \"21:9、16:9、4:3、1:1、3:4、9:16、adaptive；编辑、延长和首尾帧任务必须为 adaptive。\"\n          },\n          {\n            \"name\": \"resolution\",\n            \"type\": \"string\",\n            \"required\": false,\n            \"mapping\": \"resolution\",\n            \"description\": \"720p（默认）、1080p、4k；不支持 480p。\"\n          },\n          {\n            \"name\": \"images\",\n            \"type\": \"media[]\",\n            \"required\": false,\n            \"mapping\": \"image_with_roles[].url / role\",\n            \"description\": \"角色图片公网 URL，role 为 first_frame、last_frame 或 reference_image，最多 30 张。\"\n          },\n          {\n            \"name\": \"videos\",\n            \"type\": \"media[]\",\n            \"required\": false,\n            \"mapping\": \"video_with_roles[].url / role\",\n            \"description\": \"参考视频公网 URL，role 固定为 reference_video，最多 10 段。\"\n          },\n          {\n            \"name\": \"audios\",\n            \"type\": \"media[]\",\n            \"required\": false,\n            \"mapping\": \"audio_with_roles[].url / role\",\n            \"description\": \"参考音频公网 URL，role 固定为 reference_audio，最多 10 段。\"\n          },\n          {\n            \"name\": \"providerOptions\",\n            \"type\": \"object\",\n            \"required\": false,\n            \"mapping\": \"providerOptions.toapis-video\",\n            \"description\": \"命名空间扩展键：video_operation、omni_reference_task_type、client_business_id、generate_audio、return_last_frame、seed、watermark、callback_url、trace_id。\"\n          }\n        ],\n        \"validations\": [\n          {\n            \"assert\": {\n              \"$lte\": [\n                {\n                  \"$len\": {\n                    \"$ref\": \"request.images\"\n                  }\n                },\n                30\n              ]\n            },\n            \"message\": \"ToAPIs Seedance 2.6 最多支持 30 张图片\"\n          },\n          {\n            \"assert\": {\n              \"$lte\": [\n                {\n                  \"$len\": {\n                    \"$ref\": \"request.videos\"\n                  }\n                },\n                10\n              ]\n            },\n            \"message\": \"ToAPIs Seedance 2.6 最多支持 10 段参考视频\"\n          },\n          {\n            \"assert\": {\n              \"$lte\": [\n                {\n                  \"$len\": {\n                    \"$ref\": \"request.audios\"\n                  }\n                },\n                10\n              ]\n            },\n            \"message\": \"ToAPIs Seedance 2.6 最多支持 10 段参考音频\"\n          },\n          {\n            \"assert\": {\n              \"$lte\": [\n                {\n                  \"$add\": [\n                    {\n                      \"$len\": {\n                        \"$ref\": \"request.images\"\n                      }\n                    },\n                    {\n                      \"$len\": {\n                        \"$ref\": \"request.videos\"\n                      }\n                    },\n                    {\n                      \"$len\": {\n                        \"$ref\": \"request.audios\"\n                      }\n                    }\n                  ]\n                },\n                50\n              ]\n            },\n            \"message\": \"ToAPIs Seedance 2.6 单次请求总计最多 50 个参考素材\"\n          },\n          {\n            \"assert\": {\n              \"$or\": [\n                {\n                  \"$eq\": [\n                    {\n                      \"$countMatches\": [\n                        {\n                          \"$ref\": \"request.model\"\n                        },\n                        \"(?i)seedance-2-6-flash\"\n                      ]\n                    },\n                    0\n                  ]\n                },\n                {\n                  \"$and\": [\n                    {\n                      \"$lte\": [\n                        {\n                          \"$len\": {\n                            \"$ref\": \"request.images\"\n                          }\n                        },\n                        10\n                      ]\n                    },\n                    {\n                      \"$lte\": [\n                        {\n                          \"$len\": {\n                            \"$ref\": \"request.videos\"\n                          }\n                        },\n                        5\n                      ]\n                    },\n                    {\n                      \"$lte\": [\n                        {\n                          \"$len\": {\n                            \"$ref\": \"request.audios\"\n                          }\n                        },\n                        5\n                      ]\n                    },\n                    {\n                      \"$lte\": [\n                        {\n                          \"$add\": [\n                            {\n                              \"$len\": {\n                                \"$ref\": \"request.images\"\n                              }\n                            },\n                            {\n                              \"$len\": {\n                                \"$ref\": \"request.videos\"\n                              }\n                            },\n                            {\n                              \"$len\": {\n                                \"$ref\": \"request.audios\"\n                              }\n                            }\n                          ]\n                        },\n                        20\n                      ]\n                    }\n                  ]\n                }\n              ]\n            },\n            \"message\": \"ToAPIs Seedance 2.6 flash 单次最多 20 个参考素材：图片 10 张、视频 5 段、音频 5 段\"\n          },\n          {\n            \"assert\": {\n              \"$in\": [\n                {\n                  \"$coalesce\": [\n                    {\n                      \"$ref\": \"request.resolution\"\n                    },\n                    \"720p\"\n                  ]\n                },\n                [\n                  \"720p\",\n                  \"1080p\",\n                  \"4k\"\n                ]\n              ]\n            },\n            \"message\": \"ToAPIs Seedance 2.6 仅支持 720p、1080p、4k 分辨率，不支持 480p\"\n          },\n          {\n            \"assert\": {\n              \"$or\": [\n                {\n                  \"$eq\": [\n                    {\n                      \"$countMatches\": [\n                        {\n                          \"$ref\": \"request.model\"\n                        },\n                        \"(?i)seedance-2-6-flash\"\n                      ]\n                    },\n                    0\n                  ]\n                },\n                {\n                  \"$in\": [\n                    {\n                      \"$coalesce\": [\n                        {\n                          \"$ref\": \"request.resolution\"\n                        },\n                        \"720p\"\n                      ]\n                    },\n                    [\n                      \"720p\",\n                      \"1080p\"\n                    ]\n                  ]\n                }\n              ]\n            },\n            \"message\": \"ToAPIs Seedance 2.6 flash 仅支持 720p、1080p 分辨率，不支持 4k 和 480p\"\n          },\n          {\n            \"assert\": {\n              \"$in\": [\n                {\n                  \"$coalesce\": [\n                    {\n                      \"$ref\": \"request.aspectRatio\"\n                    },\n                    \"16:9\"\n                  ]\n                },\n                [\n                  \"21:9\",\n                  \"16:9\",\n                  \"4:3\",\n                  \"1:1\",\n                  \"3:4\",\n                  \"9:16\",\n                  \"adaptive\"\n                ]\n              ]\n            },\n            \"message\": \"ToAPIs Seedance 2.6 画幅仅支持 21:9、16:9、4:3、1:1、3:4、9:16、adaptive\"\n          },\n          {\n            \"assert\": {\n              \"$or\": [\n                {\n                  \"$eq\": [\n                    {\n                      \"$ref\": \"request.duration\"\n                    },\n                    0\n                  ]\n                },\n                {\n                  \"$eq\": [\n                    {\n                      \"$ref\": \"request.duration\"\n                    },\n                    -1\n                  ]\n                },\n                {\n                  \"$and\": [\n                    {\n                      \"$gte\": [\n                        {\n                          \"$ref\": \"request.duration\"\n                        },\n                        4\n                      ]\n                    },\n                    {\n                      \"$lte\": [\n                        {\n                          \"$ref\": \"request.duration\"\n                        },\n                        30\n                      ]\n                    }\n                  ]\n                }\n              ]\n            },\n            \"message\": \"ToAPIs Seedance 2.6 时长需为 4–30 秒或 -1（自动时长）\"\n          },\n          {\n            \"assert\": {\n              \"$not\": {\n                \"$and\": [\n                  {\n                    \"$gt\": [\n                      {\n                        \"$len\": {\n                          \"$filter\": {\n                            \"from\": {\n                              \"$ref\": \"request.images\"\n                            },\n                            \"as\": \"media\",\n                            \"where\": {\n                              \"$in\": [\n                                {\n                                  \"$ref\": \"media.role\"\n                                },\n                                [\n                                  \"first_frame\",\n                                  \"last_frame\"\n                                ]\n                              ]\n                            }\n                          }\n                        }\n                      },\n                      0\n                    ]\n                  },\n                  {\n                    \"$gt\": [\n                      {\n                        \"$len\": {\n                          \"$filter\": {\n                            \"from\": {\n                              \"$ref\": \"request.images\"\n                            },\n                            \"as\": \"media\",\n                            \"where\": {\n                              \"$eq\": [\n                                {\n                                  \"$ref\": \"media.role\"\n                                },\n                                \"reference_image\"\n                              ]\n                            }\n                          }\n                        }\n                      },\n                      0\n                    ]\n                  }\n                ]\n              }\n            },\n            \"message\": \"ToAPIs Seedance 2.6 首尾帧模式与参考图模式不能混用\"\n          },\n          {\n            \"assert\": {\n              \"$not\": {\n                \"$and\": [\n                  {\n                    \"$in\": [\n                      {\n                        \"$coalesce\": [\n                          {\n                            \"$ref\": \"request.providerOptions.toapis-video.video_operation\"\n                          },\n                          \"generate\"\n                        ]\n                      },\n                      [\n                        \"edit\",\n                        \"extend\"\n                      ]\n                    ]\n                  },\n                  {\n                    \"$ne\": [\n                      {\n                        \"$ref\": \"request.aspectRatio\"\n                      },\n                      \"adaptive\"\n                    ]\n                  }\n                ]\n              }\n            },\n            \"message\": \"ToAPIs Seedance 2.6 视频编辑和延长任务必须设置 aspect_ratio=adaptive\"\n          }\n        ],\n        \"create\": {\n          \"method\": \"POST\",\n          \"path\": \"/v1/videos/generations\",\n          \"contentType\": \"application/json\",\n          \"body\": {\n            \"model\": {\n              \"$ref\": \"request.model\"\n            },\n            \"prompt\": {\n              \"$omitEmpty\": {\n                \"$ref\": \"request.prompt\"\n              }\n            },\n            \"duration\": {\n              \"$omitEmpty\": {\n                \"$if\": {\n                  \"condition\": {\n                    \"$ne\": [\n                      {\n                        \"$ref\": \"request.duration\"\n                      },\n                      0\n                    ]\n                  },\n                  \"then\": {\n                    \"$ref\": \"request.duration\"\n                  },\n                  \"else\": null\n                }\n              }\n            },\n            \"aspect_ratio\": {\n              \"$omitEmpty\": {\n                \"$ref\": \"request.aspectRatio\"\n              }\n            },\n            \"resolution\": {\n              \"$omitEmpty\": {\n                \"$ref\": \"request.resolution\"\n              }\n            },\n            \"image_with_roles\": {\n              \"$omitEmpty\": {\n                \"$map\": {\n                  \"from\": {\n                    \"$sortByOrder\": {\n                      \"$ref\": \"request.images\"\n                    }\n                  },\n                  \"as\": \"media\",\n                  \"in\": {\n                    \"url\": {\n                      \"$ref\": \"media.value\"\n                    },\n                    \"role\": {\n                      \"$coalesce\": [\n                        {\n                          \"$ref\": \"media.role\"\n                        },\n                        \"reference_image\"\n                      ]\n                    },\n                    \"real_avatar_group_id\": {\n                      \"$omitEmpty\": {\n                        \"$ref\": \"media.metadata.real_avatar_group_id\"\n                      }\n                    }\n                  }\n                }\n              }\n            },\n            \"video_with_roles\": {\n              \"$omitEmpty\": {\n                \"$map\": {\n                  \"from\": {\n                    \"$sortByOrder\": {\n                      \"$ref\": \"request.videos\"\n                    }\n                  },\n                  \"as\": \"media\",\n                  \"in\": {\n                    \"url\": {\n                      \"$ref\": \"media.value\"\n                    },\n                    \"role\": {\n                      \"$coalesce\": [\n                        {\n                          \"$ref\": \"media.role\"\n                        },\n                        \"reference_video\"\n                      ]\n                    },\n                    \"real_avatar_group_id\": {\n                      \"$omitEmpty\": {\n                        \"$ref\": \"media.metadata.real_avatar_group_id\"\n                      }\n                    }\n                  }\n                }\n              }\n            },\n            \"audio_with_roles\": {\n              \"$omitEmpty\": {\n                \"$map\": {\n                  \"from\": {\n                    \"$sortByOrder\": {\n                      \"$ref\": \"request.audios\"\n                    }\n                  },\n                  \"as\": \"media\",\n                  \"in\": {\n                    \"url\": {\n                      \"$ref\": \"media.value\"\n                    },\n                    \"role\": {\n                      \"$coalesce\": [\n                        {\n                          \"$ref\": \"media.role\"\n                        },\n                        \"reference_audio\"\n                      ]\n                    },\n                    \"real_avatar_group_id\": {\n                      \"$omitEmpty\": {\n                        \"$ref\": \"media.metadata.real_avatar_group_id\"\n                      }\n                    }\n                  }\n                }\n              }\n            },\n            \"video_operation\": {\n              \"$omitEmpty\": {\n                \"$ref\": \"request.providerOptions.toapis-video.video_operation\"\n              }\n            },\n            \"omni_reference_task_type\": {\n              \"$omitEmpty\": {\n                \"$ref\": \"request.providerOptions.toapis-video.omni_reference_task_type\"\n              }\n            },\n            \"client_business_id\": {\n              \"$omitEmpty\": {\n                \"$ref\": \"request.providerOptions.toapis-video.client_business_id\"\n              }\n            },\n            \"generate_audio\": {\n              \"$omitEmpty\": {\n                \"$ref\": \"request.providerOptions.toapis-video.generate_audio\"\n              }\n            },\n            \"return_last_frame\": {\n              \"$omitEmpty\": {\n                \"$ref\": \"request.providerOptions.toapis-video.return_last_frame\"\n              }\n            },\n            \"seed\": {\n              \"$omitEmpty\": {\n                \"$ref\": \"request.providerOptions.toapis-video.seed\"\n              }\n            },\n            \"watermark\": {\n              \"$omitEmpty\": {\n                \"$ref\": \"request.providerOptions.toapis-video.watermark\"\n              }\n            },\n            \"callback_url\": {\n              \"$omitEmpty\": {\n                \"$ref\": \"request.providerOptions.toapis-video.callback_url\"\n              }\n            },\n            \"trace_id\": {\n              \"$omitEmpty\": {\n                \"$ref\": \"request.providerOptions.toapis-video.trace_id\"\n              }\n            }\n          }\n        },\n        \"poll\": {\n          \"method\": \"GET\",\n          \"path\": \"/v1/videos/generations/{{taskId}}\"\n        },\n        \"response\": {\n          \"taskId\": {\n            \"$coalesce\": [\n              {\n                \"$ref\": \"response.id\"\n              },\n              {\n                \"$ref\": \"response.task_id\"\n              },\n              {\n                \"$ref\": \"taskId\"\n              }\n            ]\n          },\n          \"status\": {\n            \"$coalesce\": [\n              {\n                \"$ref\": \"response.status\"\n              },\n              \"pending\"\n            ]\n          },\n          \"message\": {\n            \"$coalesce\": [\n              {\n                \"$ref\": \"response.error.message\"\n              },\n              {\n                \"$ref\": \"response.error.code\"\n              },\n              {\n                \"$ref\": \"response.message\"\n              }\n            ]\n          },\n          \"videos\": {\n            \"$coalesce\": [\n              {\n                \"$map\": {\n                  \"from\": {\n                    \"$ref\": \"response.result.data\"\n                  },\n                  \"as\": \"item\",\n                  \"in\": {\n                    \"$ref\": \"item.url\"\n                  }\n                }\n              },\n              {\n                \"$ref\": \"response.result.data.0.url\"\n              },\n              {\n                \"$ref\": \"response.video_url\"\n              },\n              {\n                \"$ref\": \"response.url\"\n              }\n            ]\n          },\n          \"images\": {\n            \"$coalesce\": [\n              {\n                \"$ref\": \"response.result.last_frame_url\"\n              },\n              {\n                \"$ref\": \"response.last_frame_url\"\n              },\n              {\n                \"$ref\": \"response.result.fallback_last_frame_url\"\n              },\n              {\n                \"$ref\": \"response.fallback_last_frame_url\"\n              }\n            ]\n          },\n          \"usage\": {\n            \"$ref\": \"response.usage\"\n          },\n          \"errorPaths\": [\n            \"error.code\",\n            \"error.message\"\n          ],\n          \"messagePaths\": [\n            \"error.message\",\n            \"error.code\"\n          ],\n          \"resultEphemeral\": true\n        }\n      }\n    ]\n  },\n  \"documentation\": \"<当前插件的完整 documentation，由 README.md 与 docs/interface.md 拼接而成；为避免 JSON 递归，此处不重复展开正文。>\"\n}\n```\n<!-- YINGCE_MANIFEST_CONTRACT_END -->\n"
+}
